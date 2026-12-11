@@ -153,4 +153,49 @@ function drawWheel() {
 
         ctx.fillText(
             options[i],
-            
+            radius - 20,
+            8
+        );
+
+        ctx.restore();
+    }
+}
+
+drawWheel();
+
+let currentRotation = 0;
+
+function spin(){
+
+    const wheel = document.getElementById("wheel");
+
+    const randomIndex =
+        Math.floor(Math.random()*options.length);
+
+    const sectorAngle =
+        360 / options.length;
+
+    const finalAngle =
+        360 -
+        (randomIndex * sectorAngle) -
+        sectorAngle/2;
+
+    currentRotation +=
+        360 * 5 +
+        finalAngle;
+
+    wheel.style.transform =
+        `rotate(${currentRotation}deg)`;
+
+    setTimeout(()=>{
+        document.getElementById("result")
+        .innerHTML =
+        "🎉 오늘 저녁은 <b>" +
+        options[randomIndex] +
+        "</b> !";
+    },5000);
+}
+</script>
+
+</body>
+</html>
