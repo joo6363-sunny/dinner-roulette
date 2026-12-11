@@ -1,1 +1,104 @@
-저녁 메뉴 룰렛
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>저녁 메뉴 룰렛</title>
+
+<style>
+    body {
+        font-family: "맑은 고딕", sans-serif;
+        background: #f5f5f5;
+        text-align: center;
+        padding: 50px;
+    }
+
+    .container {
+        max-width: 500px;
+        margin: auto;
+        background: white;
+        padding: 30px;
+        border-radius: 15px;
+        box-shadow: 0 0 15px rgba(0,0,0,0.1);
+    }
+
+    h1 {
+        color: #333;
+    }
+
+    #result {
+        font-size: 2rem;
+        font-weight: bold;
+        margin: 30px 0;
+        color: #2373F4;
+        min-height: 50px;
+    }
+
+    button {
+        padding: 12px 24px;
+        font-size: 18px;
+        border: none;
+        border-radius: 10px;
+        background: #2373F4;
+        color: white;
+        cursor: pointer;
+    }
+
+    button:hover {
+        background: #1b5fca;
+    }
+
+    .menu-list {
+        margin-top: 25px;
+        color: #666;
+        line-height: 1.8;
+    }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🍽️ 저녁 메뉴 룰렛</h1>
+
+    <div id="result">버튼을 눌러주세요!</div>
+
+    <button onclick="spinRoulette()">룰렛 돌리기</button>
+
+    <div class="menu-list">
+        치킨 · 피자 · 햄버거 · 초밥 · 국밥<br>
+        삼겹살 · 김치찌개 · 마라탕 · 돈까스 · 제육볶음
+    </div>
+</div>
+
+<script>
+const menus = [
+    "🍗 치킨",
+    "🍕 피자",
+    "🍔 햄버거",
+    "🍣 초밥",
+    "🍲 국밥",
+    "🥓 삼겹살",
+    "🍜 김치찌개",
+    "🌶️ 마라탕",
+    "🍛 돈까스",
+    "🥘 제육볶음"
+];
+
+function spinRoulette() {
+    const result = document.getElementById("result");
+    let count = 0;
+
+    const timer = setInterval(() => {
+        result.textContent = menus[Math.floor(Math.random() * menus.length)];
+        count++;
+
+        if (count >= 25) {
+            clearInterval(timer);
+            result.textContent = menus[Math.floor(Math.random() * menus.length)];
+        }
+    }, 100);
+}
+</script>
+
+</body>
+</html>
