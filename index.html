@@ -71,6 +71,281 @@ h1 {
     pointer-events: none;
 }
 
+button {
+    padding: 14px 28px;
+    font-size: 18px;
+    background: #2373F4;
+    color: white;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #195dc7;
+}
+
+button:disabled {
+    background: #999;
+    cursor: not-allowed;
+}
+
+#result {
+    margin-top: 25px;
+    font-size: 24px;
+    font-weight: bold;
+    color: #333;
+}
+
+#result b {
+    color: #2373F4;
+}
+
+/* 맛집 지도 버튼 */
+.map-buttons {
+    display: none;
+    margin-top: 25px;
+}
+
+.map-buttons h2 {
+    font-size: 20px;
+    color: #333;
+}
+
+.map-link {
+    display: inline-block;
+    padding: 12px 20px;
+    margin: 7px;
+    border-radius: 10px;
+    color: white;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+.naver {
+    background: #03C75A;
+}
+
+.google {
+    background: #4285F4;
+}
+
+.map-link:hover {
+    opacity: 0.85;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>🍽️ 저녁 메뉴 룰렛</h1>
+
+    <div class="wheel-container">
+        <div class="pointer"></div>
+        <canvas id="wheel" width="400" height="400"></canvas>
+        <div class="center-circle"></div>
+    </div>
+
+    <button id="spinButton" onclick="spin()">
+        🎡 원판 돌리기
+    </button>
+
+    <div id="result" aria-live="polite">
+        오늘 저녁은 무엇을 먹을까요?
+    </div>
+
+    <!-- 맛집 지도 연결 -->
+    <div class="map-buttons" id="mapButtons">
+
+        <h2>📍 광주 맛집 찾아보기</h2>
+
+        <a id="naverMap"
+           class="map-link naver"
+           href="#"
+           target="_blank"
+           rel="noopener noreferrer">
+           🟢 네이버 지도
+        </a>
+
+        <a id="googleMap"
+           class="map-link google"
+           href="#"
+           target="_blank"
+           rel="noopener noreferrer">
+           🌎 구글 지도
+        </a>
+
+    </div>
+
+</div>
+
+<script>
+
+// 저녁 메뉴
+const options = [
+    "치킨",
+    "피자",
+    "햄버거",
+    "국밥",
+    "삼겹살",
+    "초밥",
+    "돈까스",
+    "마라탕"
+];
+
+// 원판 색상
+const colors = [
+    "#FF6B6B",
+    "#FFD93D",
+    "#6BCB77",
+    "#4D96FF",
+    "#845EC2",
+    "#FF9671",
+    "#00C9A7",
+    "#F9F871"
+];
+
+const canvas = document.getElementById("wheel");
+const ctx = canvas.getContext("2d");
+
+const centerX = 200;
+const centerY = 200;
+const radius = 200;
+
+const arc = (2 * Math.PI) / options.length;
+
+// 원판 그리기
+function drawWheel() {
+
+    ctx.clearRect(0, 0, 400, 400);
+
+    for (let i = 0; i < options.length; i++) {
+
+        const startAngle =
+            -Math.PI / 2 - arc / 2 + i * arc;
+
+        const endAngle = startAngle + arc;
+
+        ctx.beginPath();
+        ctx.moveTo(centerX, centerY);
+
+        ctx.arc(
+            centerX,
+            centerY,
+            radius,
+            startAngle,
+            endAngle
+        );
+
+        ctx.closePath();
+
+        ctx.fillStyle = colors[i];
+        ctx.fill();
+
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(centerX, centerY);
+
+        const textAngle = startAngle + arc / 2;
+
+        ctx.rotate(textAngle);
+
+        ctx.fillStyle = "#111";
+        ctx.font = "bold 20px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        ctx.fillText(
+            options[i],
+            radius * 0.65,
+            0
+        );
+
+        ctx.restore();
+    }
+}
+
+drawWheel();
+
+let currentRotation = 0;
+let spinning = false;
+
+// 룰렛 돌리기
+function spin() {
+
+    if (spinning) return;
+
+    spinning = true;
+
+    const wheel = document.getElementById("wheel");
+    const button = document.getElementById("spinButton");
+    const result = document.getElementById("result");
+
+    const mapButtons = document.getElementById("mapButtons");
+
+    button.disabled = true;
+    mapButtons.style.display = "none";
+
+    result.textContent = "🎡 원판이 돌아가는 중...";
+
+    const randomIndex =
+        Math.floor(Math.random() * options.length);
+
+    const sectorAngle =
+        360 / options.length;
+
+    const normalizedRotation =
+        ((currentRotation % 360) + 360) % 360;
+
+    const targetAngle =
+        (360 - randomIndex * sectorAngle) % 360;
+
+    const additionalRotation =
+        (targetAngle - normalizedRotation + 360) % 360;
+
+    currentRotation +=
+        360 * 5 + additionalRotation;
+
+    wheel.style.transform =
+        `rotate(${currentRotation}deg)`;
+
+    setTimeout(() => {
+
+        const selectedMenu = options[randomIndex];
+
+        result.innerHTML =
+            "🎉 오늘 저녁은 <b>" +
+            selectedMenu +
+            "</b> !";
+
+        // 광주광역시 맛집 검색어
+        const searchQuery =
+            encodeURIComponent("광주광역시 " + selectedMenu + " 맛집");
+
+        // 네이버 지도 검색
+        document.getElementById("naverMap").href =
+            "https://map.naver.com/p/search/" + searchQuery;
+
+        // 구글 지도 검색
+        document.getElementById("googleMap").href =
+            "https://www.google.com/maps/search/?api=1&query=" +
+            searchQuery;
+
+        // 지도 버튼 표시
+        mapButtons.style.display = "block";
+
+        button.disabled = false;
+        spinning = false;
+
+    }, 5000);
+}
+
+</script>
 
 </body>
 </html>
