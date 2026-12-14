@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>저녁 메뉴 원판 룰렛</title>
+<title>저녁 메뉴 룰렛</title>
 
 <style>
 * {
@@ -15,7 +15,6 @@ body {
     font-family: 'Segoe UI', sans-serif;
     background: #f5f7fb;
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
     min-height: 100vh;
@@ -29,18 +28,15 @@ body {
 
 h1 {
     color: #2373F4;
-    margin-bottom: 30px;
 }
 
-/* 원판 영역 */
 .wheel-container {
     position: relative;
     width: min(400px, 85vw);
     height: min(400px, 85vw);
-    margin: 20px auto;
+    margin: 25px auto;
 }
 
-/* 회전하는 원판 */
 #wheel {
     display: block;
     width: 100%;
@@ -48,266 +44,33 @@ h1 {
     border-radius: 50%;
     border: 8px solid #333;
     box-shadow: 0 8px 25px rgba(0,0,0,0.2);
-    transition: transform 5s cubic-bezier(0.15, 0.7, 0.1, 1);
+    transition: transform 5s cubic-bezier(0.15,0.7,0.1,1);
 }
 
-/* 고정 화살표 */
 .pointer {
     position: absolute;
     top: -18px;
     left: 50%;
     transform: translateX(-50%);
-    width: 0;
-    height: 0;
     border-left: 20px solid transparent;
     border-right: 20px solid transparent;
-    border-top: 40px solid #ff3333;
+    border-top: 40px solid red;
     z-index: 10;
-    filter: drop-shadow(0 3px 3px rgba(0,0,0,0.3));
 }
 
-/* 원판 중앙 장식 */
 .center-circle {
     position: absolute;
     top: 50%;
     left: 50%;
-    transform: translate(-50%, -50%);
+    transform: translate(-50%,-50%);
     width: 45px;
     height: 45px;
     background: white;
     border: 5px solid #333;
     border-radius: 50%;
-    z-index: 5;
     pointer-events: none;
 }
 
-/* 버튼 */
-button {
-    margin-top: 25px;
-    padding: 15px 35px;
-    font-size: 20px;
-    font-weight: bold;
-    background: #2373F4;
-    color: white;
-    border: none;
-    border-radius: 12px;
-    cursor: pointer;
-    transition: background 0.3s;
-}
-
-button:hover {
-    background: #195dc7;
-}
-
-button:disabled {
-    background: #999;
-    cursor: not-allowed;
-}
-
-/* 결과 */
-#result {
-    margin-top: 25px;
-    font-size: 25px;
-    font-weight: bold;
-    color: #333;
-    min-height: 40px;
-}
-
-#result b {
-    color: #2373F4;
-}
-
-</style>
-</head>
-
-<body>
-
-<div class="container">
-
-    <h1>🍽️ 저녁 메뉴 룰렛</h1>
-
-    <div class="wheel-container">
-
-        <div class="pointer"></div>
-
-        <canvas id="wheel" width="400" height="400"></canvas>
-
-        <div class="center-circle"></div>
-
-    </div>
-
-    <button id="spinButton" onclick="spin()">
-        🎡 원판 돌리기
-    </button>
-
-    <div id="result" aria-live="polite">
-        오늘 저녁은 무엇을 먹을까요?
-    </div>
-
-</div>
-
-<script>
-
-// 저녁 메뉴
-const options = [
-    "치킨",
-    "피자",
-    "햄버거",
-    "국밥",
-    "삼겹살",
-    "초밥",
-    "돈까스",
-    "마라탕"
-];
-
-// 원판 색상
-const colors = [
-    "#FF6B6B",
-    "#FFD93D",
-    "#6BCB77",
-    "#4D96FF",
-    "#845EC2",
-    "#FF9671",
-    "#00C9A7",
-    "#F9F871"
-];
-
-// 캔버스 설정
-const canvas = document.getElementById("wheel");
-const ctx = canvas.getContext("2d");
-
-const centerX = 200;
-const centerY = 200;
-const radius = 200;
-
-const arc = (2 * Math.PI) / options.length;
-
-// 원판 그리기
-function drawWheel() {
-
-    ctx.clearRect(0, 0, 400, 400);
-
-    for (let i = 0; i < options.length; i++) {
-
-        // 첫 번째 메뉴가 12시 방향에 오도록 설정
-        const startAngle =
-            -Math.PI / 2 - arc / 2 + i * arc;
-
-        const endAngle = startAngle + arc;
-
-        // 원판 조각
-        ctx.beginPath();
-        ctx.moveTo(centerX, centerY);
-
-        ctx.arc(
-            centerX,
-            centerY,
-            radius,
-            startAngle,
-            endAngle
-        );
-
-        ctx.closePath();
-
-        ctx.fillStyle = colors[i];
-        ctx.fill();
-
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 3;
-        ctx.stroke();
-
-        // 메뉴 글자
-        ctx.save();
-
-        ctx.translate(centerX, centerY);
-
-        const textAngle = startAngle + arc / 2;
-
-        ctx.rotate(textAngle);
-
-        ctx.fillStyle = "#111";
-        ctx.font = "bold 20px Arial";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-
-        ctx.fillText(
-            options[i],
-            radius * 0.65,
-            0
-        );
-
-        ctx.restore();
-    }
-}
-
-// 원판 최초 표시
-drawWheel();
-
-// 회전 상태
-let currentRotation = 0;
-let spinning = false;
-
-// 원판 회전 함수
-function spin() {
-
-    if (spinning) return;
-
-    spinning = true;
-
-    const wheel = document.getElementById("wheel");
-    const button = document.getElementById("spinButton");
-    const result = document.getElementById("result");
-
-    button.disabled = true;
-
-    result.textContent = "🎡 원판이 돌아가는 중...";
-
-    // 무작위 메뉴 선택
-    const randomIndex =
-        Math.floor(Math.random() * options.length);
-
-    // 메뉴 하나당 각도
-    const sectorAngle =
-        360 / options.length;
-
-    // 현재 회전 각도 정규화
-    const normalizedRotation =
-        ((currentRotation % 360) + 360) % 360;
-
-    // 선택 메뉴가 위쪽 화살표에 오도록 계산
-    const targetAngle =
-        (360 - randomIndex * sectorAngle) % 360;
-
-    // 현재 위치에서 목표까지 추가 회전
-    const additionalRotation =
-        (targetAngle - normalizedRotation + 360) % 360;
-
-    // 5바퀴 회전 후 선택 메뉴에 정지
-    currentRotation +=
-        360 * 5 + additionalRotation;
-
-    wheel.style.transform =
-        `rotate(${currentRotation}deg)`;
-
-    // 회전 종료
-    setTimeout(() => {
-
-        result.innerHTML =
-            "🎉 오늘 저녁은 <b>" +
-            options[randomIndex] +
-            "</b> !";
-
-        button.disabled = false;
-
-        spinning = false;
-
-    }, 5000);
-}
-
-</script>
-
-</body>
-</html>
 
 </body>
 </html>
