@@ -135,21 +135,81 @@ button:disabled {
     opacity: 0.85;
 }
 
-/* 최근 결과 기록 */
-.history-container {
-    margin-top: 35px;
+/* 공통 카드 */
+.card {
+    margin-top: 30px;
     padding: 20px;
     background: white;
     border-radius: 15px;
     box-shadow: 0 4px 15px rgba(0,0,0,0.08);
 }
 
-.history-container h2 {
+.card h2 {
     color: #2373F4;
     font-size: 22px;
     margin-top: 0;
 }
 
+/* 메뉴 제외 */
+.exclude-description {
+    font-size: 15px;
+    color: #666;
+}
+
+.menu-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    background: #f0f5ff;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 17px;
+    font-weight: bold;
+}
+
+.menu-item:hover {
+    background: #e1ebff;
+}
+
+.menu-item input {
+    width: 20px;
+    height: 20px;
+    accent-color: #ff6b6b;
+    cursor: pointer;
+}
+
+.menu-item:has(input:checked) {
+    background: #ffe5e5;
+    color: #999;
+    text-decoration: line-through;
+}
+
+.menu-count {
+    margin-top: 15px;
+    color: #2373F4;
+    font-weight: bold;
+}
+
+.reset-button {
+    margin-top: 10px;
+    background: #777;
+    font-size: 15px;
+    padding: 10px 20px;
+}
+
+.reset-button:hover {
+    background: #555;
+}
+
+/* 최근 결과 */
 #historyList {
     list-style: none;
     padding: 0;
@@ -163,7 +223,6 @@ button:disabled {
     border-radius: 8px;
     font-size: 17px;
     font-weight: bold;
-    color: #333;
 }
 
 .empty-history {
@@ -181,6 +240,16 @@ button:disabled {
 .clear-button:hover {
     background: #e85050;
 }
+
+@media (max-width: 400px) {
+    .menu-grid {
+        grid-template-columns: 1fr;
+    }
+
+    h1 {
+        font-size: 25px;
+    }
+}
 </style>
 </head>
 
@@ -190,6 +259,7 @@ button:disabled {
 
     <h1>🍽️ 저녁 메뉴 룰렛</h1>
 
+    <!-- 원판 -->
     <div class="wheel-container">
         <div class="pointer"></div>
         <canvas id="wheel" width="400" height="400"></canvas>
@@ -227,8 +297,31 @@ button:disabled {
 
     </div>
 
+    <!-- 메뉴 제외 기능 -->
+    <div class="card">
+
+        <h2>🚫 이건 싫어!</h2>
+
+        <p class="exclude-description">
+            먹고 싶지 않은 메뉴를 체크하세요.<br>
+            체크한 메뉴는 룰렛에서 제외됩니다.
+        </p>
+
+        <div class="menu-grid" id="menuGrid"></div>
+
+        <p class="menu-count" id="menuCount"></p>
+
+        <button
+            class="reset-button"
+            id="resetButton"
+            onclick="resetExcluded()">
+            🔄 전체 선택 해제
+        </button>
+
+    </div>
+
     <!-- 최근 결과 기록 -->
-    <div class="history-container">
+    <div class="card">
 
         <h2>📋 최근 5번의 결과</h2>
 
@@ -250,7 +343,7 @@ button:disabled {
 
 <script>
 
-// 저녁 메뉴
+// 전체 저녁 메뉴
 const options = [
     "치킨",
     "피자",
@@ -274,26 +367,135 @@ const colors = [
     "#F9F871"
 ];
 
+// 브라우저 저장값 안전하게 불러오기
+function loadSavedArray(key) {
+    try {
+        const data = JSON.parse(
+            localStorage.getItem(key) || "[]"
+        );
+
+        return Array.isArray(data) ? data : [];
+    } catch (error) {
+        return [];
+    }
+}
+
+// 브라우저 저장
+function saveArray(key, data) {
+    try {
+        localStorage.setItem(
+            key,
+            JSON.stringify(data)
+        );
+    } catch (error) {
+        console.warn("저장 실패:", error);
+    }
+}
+
+// 제외된 메뉴
+let excludedMenus = loadSavedArray("excludedMenus")
+    .filter(menu => options.includes(menu));
+
+// 최근 결과
+let history = loadSavedArray("dinnerHistory")
+    .filter(menu => options.includes(menu))
+    .slice(0, 5);
+
+// 현재 사용 가능한 메뉴
+let activeOptions = [];
+
+// 회전 상태
+let currentRotation = 0;
+let spinning = false;
+
 const canvas = document.getElementById("wheel");
 const ctx = canvas.getContext("2d");
+
+const wheel = document.getElementById("wheel");
+const spinButton = document.getElementById("spinButton");
+const result = document.getElementById("result");
 
 const centerX = 200;
 const centerY = 200;
 const radius = 200;
 
-const arc = (2 * Math.PI) / options.length;
+// 사용 가능한 메뉴 업데이트
+function updateActiveOptions() {
+
+    activeOptions = options.filter(
+        menu => !excludedMenus.includes(menu)
+    );
+
+    document.getElementById("menuCount").textContent =
+        "현재 선택 가능한 메뉴: " +
+        activeOptions.length + "개";
+
+    spinButton.disabled =
+        activeOptions.length === 0 || spinning;
+
+    if (activeOptions.length === 0) {
+        result.textContent =
+            "⚠️ 모든 메뉴가 제외되었습니다. 메뉴를 선택해 주세요.";
+    } else if (!spinning) {
+        result.textContent =
+            "오늘 저녁은 무엇을 먹을까요?";
+    }
+
+    // 이전 회전 각도를 초기화
+    currentRotation = 0;
+    wheel.style.transition = "none";
+    wheel.style.transform = "rotate(0deg)";
+
+    drawWheel();
+
+    // 다음 회전에서 애니메이션 복구
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            wheel.style.transition =
+                "transform 5s cubic-bezier(0.15,0.7,0.1,1)";
+        });
+    });
+
+    // 메뉴 변경 시 이전 지도 버튼 숨김
+    document.getElementById("mapButtons").style.display =
+        "none";
+}
 
 // 원판 그리기
 function drawWheel() {
 
     ctx.clearRect(0, 0, 400, 400);
 
-    for (let i = 0; i < options.length; i++) {
+    if (activeOptions.length === 0) {
+        ctx.beginPath();
+        ctx.arc(200, 200, 200, 0, Math.PI * 2);
+        ctx.fillStyle = "#ddd";
+        ctx.fill();
+
+        ctx.fillStyle = "#555";
+        ctx.font = "bold 22px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("선택 가능한 메뉴 없음", 200, 120);
+
+        return;
+    }
+
+    const arc =
+        (2 * Math.PI) / activeOptions.length;
+
+    for (let i = 0; i < activeOptions.length; i++) {
+
+        const menu = activeOptions[i];
+
+        const originalIndex =
+            options.indexOf(menu);
 
         const startAngle =
             -Math.PI / 2 - arc / 2 + i * arc;
 
-        const endAngle = startAngle + arc;
+        const endAngle =
+            startAngle + arc;
 
         ctx.beginPath();
         ctx.moveTo(centerX, centerY);
@@ -308,17 +510,21 @@ function drawWheel() {
 
         ctx.closePath();
 
-        ctx.fillStyle = colors[i];
+        ctx.fillStyle =
+            colors[originalIndex];
+
         ctx.fill();
 
         ctx.strokeStyle = "#ffffff";
         ctx.lineWidth = 3;
         ctx.stroke();
 
+        // 메뉴 글자
         ctx.save();
         ctx.translate(centerX, centerY);
 
-        const textAngle = startAngle + arc / 2;
+        const textAngle =
+            startAngle + arc / 2;
 
         ctx.rotate(textAngle);
 
@@ -328,7 +534,7 @@ function drawWheel() {
         ctx.textBaseline = "middle";
 
         ctx.fillText(
-            options[i],
+            menu,
             radius * 0.65,
             0
         );
@@ -337,30 +543,79 @@ function drawWheel() {
     }
 }
 
-drawWheel();
+// 메뉴 체크박스 만들기
+function createMenuCheckboxes() {
 
-// 회전 상태
-let currentRotation = 0;
-let spinning = false;
+    const menuGrid =
+        document.getElementById("menuGrid");
 
-// 최근 결과 불러오기
-let history = [];
+    menuGrid.innerHTML = "";
 
-try {
-    const savedHistory = JSON.parse(
-        localStorage.getItem("dinnerHistory") || "[]"
-    );
+    options.forEach(menu => {
 
-    if (Array.isArray(savedHistory)) {
-        history = savedHistory
-            .filter(menu => options.includes(menu))
-            .slice(0, 5);
-    }
-} catch (error) {
-    history = [];
+        const label =
+            document.createElement("label");
+
+        label.className = "menu-item";
+
+        const checkbox =
+            document.createElement("input");
+
+        checkbox.type = "checkbox";
+        checkbox.value = menu;
+
+        checkbox.checked =
+            excludedMenus.includes(menu);
+
+        checkbox.addEventListener("change", () => {
+
+            if (spinning) return;
+
+            if (checkbox.checked) {
+
+                if (!excludedMenus.includes(menu)) {
+                    excludedMenus.push(menu);
+                }
+
+            } else {
+
+                excludedMenus =
+                    excludedMenus.filter(
+                        item => item !== menu
+                    );
+            }
+
+            saveArray("excludedMenus", excludedMenus);
+
+            updateActiveOptions();
+        });
+
+        const span =
+            document.createElement("span");
+
+        span.textContent = menu;
+
+        label.appendChild(checkbox);
+        label.appendChild(span);
+
+        menuGrid.appendChild(label);
+    });
 }
 
-// 최근 결과 화면 표시
+// 제외 설정 초기화
+function resetExcluded() {
+
+    if (spinning) return;
+
+    excludedMenus = [];
+
+    saveArray("excludedMenus", excludedMenus);
+
+    createMenuCheckboxes();
+    updateActiveOptions();
+}
+
+// 최근 기록 표시
 function updateHistory() {
 
     const historyList =
@@ -371,11 +626,8 @@ function updateHistory() {
 
     historyList.innerHTML = "";
 
-    if (history.length === 0) {
-        emptyHistory.style.display = "block";
-    } else {
-        emptyHistory.style.display = "none";
-    }
+    emptyHistory.style.display =
+        history.length === 0 ? "block" : "none";
 
     history.forEach((menu, index) => {
 
@@ -391,21 +643,11 @@ function updateHistory() {
 // 결과 저장
 function saveHistory(menu) {
 
-    // 새로운 결과를 맨 앞에 추가
     history.unshift(menu);
 
-    // 최근 5개만 유지
     history = history.slice(0, 5);
 
-    // 브라우저에 저장
-    try {
-        localStorage.setItem(
-            "dinnerHistory",
-            JSON.stringify(history)
-        );
-    } catch (error) {
-        console.warn("기록을 저장할 수 없습니다.", error);
-    }
+    saveArray("dinnerHistory", history);
 
     updateHistory();
 }
@@ -418,47 +660,47 @@ function clearHistory() {
     try {
         localStorage.removeItem("dinnerHistory");
     } catch (error) {
-        console.warn("기록을 삭제할 수 없습니다.", error);
+        console.warn("기록 삭제 실패:", error);
     }
 
     updateHistory();
 }
 
-// 저장된 결과 표시
-updateHistory();
-
 // 룰렛 돌리기
 function spin() {
 
-    if (spinning) return;
+    if (spinning || activeOptions.length === 0) {
+        return;
+    }
 
     spinning = true;
 
-    const wheel =
-        document.getElementById("wheel");
+    spinButton.disabled = true;
 
-    const button =
-        document.getElementById("spinButton");
+    // 회전 중 체크박스 변경 방지
+    document.querySelectorAll(
+        "#menuGrid input"
+    ).forEach(input => {
+        input.disabled = true;
+    });
 
-    const result =
-        document.getElementById("result");
+    document.getElementById("resetButton").disabled = true;
 
-    const mapButtons =
-        document.getElementById("mapButtons");
-
-    button.disabled = true;
-
-    mapButtons.style.display = "none";
+    document.getElementById("mapButtons").style.display =
+        "none";
 
     result.textContent =
         "🎡 원판이 돌아가는 중...";
 
     // 무작위 메뉴 선택
     const randomIndex =
-        Math.floor(Math.random() * options.length);
+        Math.floor(Math.random() * activeOptions.length);
+
+    const selectedMenu =
+        activeOptions[randomIndex];
 
     const sectorAngle =
-        360 / options.length;
+        360 / activeOptions.length;
 
     const normalizedRotation =
         ((currentRotation % 360) + 360) % 360;
@@ -469,6 +711,7 @@ function spin() {
     const additionalRotation =
         (targetAngle - normalizedRotation + 360) % 360;
 
+    // 원판 5바퀴 회전
     currentRotation +=
         360 * 5 + additionalRotation;
 
@@ -478,15 +721,12 @@ function spin() {
     // 회전 종료
     setTimeout(() => {
 
-        const selectedMenu =
-            options[randomIndex];
-
         result.innerHTML =
             "🎉 오늘 저녁은 <b>" +
             selectedMenu +
             "</b> !";
 
-        // 광주 맛집 검색
+        // 광주광역시 맛집 검색
         const searchQuery =
             encodeURIComponent(
                 "광주광역시 " + selectedMenu + " 맛집"
@@ -500,16 +740,32 @@ function spin() {
             "https://www.google.com/maps/search/?api=1&query=" +
             searchQuery;
 
-        mapButtons.style.display = "block";
+        document.getElementById("mapButtons").style.display =
+            "block";
 
         // 최근 결과 저장
         saveHistory(selectedMenu);
 
-        button.disabled = false;
+        // 버튼 및 체크박스 복구
         spinning = false;
+        spinButton.disabled = false;
+
+        document.querySelectorAll(
+            "#menuGrid input"
+        ).forEach(input => {
+            input.disabled = false;
+        });
+
+        document.getElementById("resetButton").disabled =
+            false;
 
     }, 5000);
 }
+
+// 최초 실행
+createMenuCheckboxes();
+updateActiveOptions();
+updateHistory();
 
 </script>
 
