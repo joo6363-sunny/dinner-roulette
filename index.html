@@ -23,7 +23,8 @@ body {
 .container {
     text-align: center;
     width: 100%;
-    padding: 20px;
+    max-width: 600px;
+    padding: 30px 20px;
 }
 
 h1 {
@@ -95,13 +96,14 @@ button:disabled {
     font-size: 24px;
     font-weight: bold;
     color: #333;
+    min-height: 35px;
 }
 
 #result b {
     color: #2373F4;
 }
 
-/* 맛집 지도 버튼 */
+/* 맛집 지도 */
 .map-buttons {
     display: none;
     margin-top: 25px;
@@ -109,7 +111,6 @@ button:disabled {
 
 .map-buttons h2 {
     font-size: 20px;
-    color: #333;
 }
 
 .map-link {
@@ -132,6 +133,53 @@ button:disabled {
 
 .map-link:hover {
     opacity: 0.85;
+}
+
+/* 최근 결과 기록 */
+.history-container {
+    margin-top: 35px;
+    padding: 20px;
+    background: white;
+    border-radius: 15px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+}
+
+.history-container h2 {
+    color: #2373F4;
+    font-size: 22px;
+    margin-top: 0;
+}
+
+#historyList {
+    list-style: none;
+    padding: 0;
+    margin: 15px 0;
+}
+
+#historyList li {
+    background: #f0f5ff;
+    margin: 8px 0;
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 17px;
+    font-weight: bold;
+    color: #333;
+}
+
+.empty-history {
+    color: #777;
+    font-size: 15px;
+}
+
+.clear-button {
+    background: #ff6b6b;
+    font-size: 15px;
+    padding: 10px 20px;
+    margin-top: 10px;
+}
+
+.clear-button:hover {
+    background: #e85050;
 }
 </style>
 </head>
@@ -156,7 +204,7 @@ button:disabled {
         오늘 저녁은 무엇을 먹을까요?
     </div>
 
-    <!-- 맛집 지도 연결 -->
+    <!-- 광주 맛집 지도 -->
     <div class="map-buttons" id="mapButtons">
 
         <h2>📍 광주 맛집 찾아보기</h2>
@@ -176,6 +224,25 @@ button:disabled {
            rel="noopener noreferrer">
            🌎 구글 지도
         </a>
+
+    </div>
+
+    <!-- 최근 결과 기록 -->
+    <div class="history-container">
+
+        <h2>📋 최근 5번의 결과</h2>
+
+        <ul id="historyList"></ul>
+
+        <p id="emptyHistory" class="empty-history">
+            아직 룰렛 결과가 없습니다.
+        </p>
+
+        <button
+            class="clear-button"
+            onclick="clearHistory()">
+            🗑️ 기록 초기화
+        </button>
 
     </div>
 
@@ -272,8 +339,93 @@ function drawWheel() {
 
 drawWheel();
 
+// 회전 상태
 let currentRotation = 0;
 let spinning = false;
+
+// 최근 결과 불러오기
+let history = [];
+
+try {
+    const savedHistory = JSON.parse(
+        localStorage.getItem("dinnerHistory") || "[]"
+    );
+
+    if (Array.isArray(savedHistory)) {
+        history = savedHistory
+            .filter(menu => options.includes(menu))
+            .slice(0, 5);
+    }
+} catch (error) {
+    history = [];
+}
+
+// 최근 결과 화면 표시
+function updateHistory() {
+
+    const historyList =
+        document.getElementById("historyList");
+
+    const emptyHistory =
+        document.getElementById("emptyHistory");
+
+    historyList.innerHTML = "";
+
+    if (history.length === 0) {
+        emptyHistory.style.display = "block";
+    } else {
+        emptyHistory.style.display = "none";
+    }
+
+    history.forEach((menu, index) => {
+
+        const li = document.createElement("li");
+
+        li.textContent =
+            (index + 1) + ". " + menu;
+
+        historyList.appendChild(li);
+    });
+}
+
+// 결과 저장
+function saveHistory(menu) {
+
+    // 새로운 결과를 맨 앞에 추가
+    history.unshift(menu);
+
+    // 최근 5개만 유지
+    history = history.slice(0, 5);
+
+    // 브라우저에 저장
+    try {
+        localStorage.setItem(
+            "dinnerHistory",
+            JSON.stringify(history)
+        );
+    } catch (error) {
+        console.warn("기록을 저장할 수 없습니다.", error);
+    }
+
+    updateHistory();
+}
+
+// 기록 초기화
+function clearHistory() {
+
+    history = [];
+
+    try {
+        localStorage.removeItem("dinnerHistory");
+    } catch (error) {
+        console.warn("기록을 삭제할 수 없습니다.", error);
+    }
+
+    updateHistory();
+}
+
+// 저장된 결과 표시
+updateHistory();
 
 // 룰렛 돌리기
 function spin() {
@@ -282,17 +434,26 @@ function spin() {
 
     spinning = true;
 
-    const wheel = document.getElementById("wheel");
-    const button = document.getElementById("spinButton");
-    const result = document.getElementById("result");
+    const wheel =
+        document.getElementById("wheel");
 
-    const mapButtons = document.getElementById("mapButtons");
+    const button =
+        document.getElementById("spinButton");
+
+    const result =
+        document.getElementById("result");
+
+    const mapButtons =
+        document.getElementById("mapButtons");
 
     button.disabled = true;
+
     mapButtons.style.display = "none";
 
-    result.textContent = "🎡 원판이 돌아가는 중...";
+    result.textContent =
+        "🎡 원판이 돌아가는 중...";
 
+    // 무작위 메뉴 선택
     const randomIndex =
         Math.floor(Math.random() * options.length);
 
@@ -314,30 +475,35 @@ function spin() {
     wheel.style.transform =
         `rotate(${currentRotation}deg)`;
 
+    // 회전 종료
     setTimeout(() => {
 
-        const selectedMenu = options[randomIndex];
+        const selectedMenu =
+            options[randomIndex];
 
         result.innerHTML =
             "🎉 오늘 저녁은 <b>" +
             selectedMenu +
             "</b> !";
 
-        // 광주광역시 맛집 검색어
+        // 광주 맛집 검색
         const searchQuery =
-            encodeURIComponent("광주광역시 " + selectedMenu + " 맛집");
+            encodeURIComponent(
+                "광주광역시 " + selectedMenu + " 맛집"
+            );
 
-        // 네이버 지도 검색
         document.getElementById("naverMap").href =
-            "https://map.naver.com/p/search/" + searchQuery;
+            "https://map.naver.com/p/search/" +
+            searchQuery;
 
-        // 구글 지도 검색
         document.getElementById("googleMap").href =
             "https://www.google.com/maps/search/?api=1&query=" +
             searchQuery;
 
-        // 지도 버튼 표시
         mapButtons.style.display = "block";
+
+        // 최근 결과 저장
+        saveHistory(selectedMenu);
 
         button.disabled = false;
         spinning = false;
